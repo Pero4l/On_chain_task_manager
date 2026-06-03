@@ -8,7 +8,6 @@ import {
   Circle, 
   Trash2, 
   Edit3, 
-  Clock, 
   AlertCircle, 
   Search, 
   Filter, 
@@ -26,11 +25,8 @@ interface Task {
   description: string;
   completed: boolean;
   owner: string;
-  deadline: number;
-  priority: number; // 0 = LOW, 1 = MEDIUM, 2 = HIGH
 }
 
-const PRIORITY_LABELS = ["LOW", "MEDIUM", "HIGH"];
 const SEPOLIA_CHAIN_ID = "0xaa36a7"; // 11155111 in hex
 
 export default function TaskManagerApp() {
@@ -53,20 +49,15 @@ export default function TaskManagerApp() {
   // Form State for creating task
   const [newTitle, setNewTitle] = useState("");
   const [newDescription, setNewDescription] = useState("");
-  const [newDeadline, setNewDeadline] = useState("");
-  const [newPriority, setNewPriority] = useState<number>(0); // 0 = LOW
 
   // Edit Form State
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
-  const [editDeadline, setEditDeadline] = useState("");
-  const [editPriority, setEditPriority] = useState<number>(0);
 
   // Filters State
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "completed">("all");
-  const [priorityFilter, setPriorityFilter] = useState<"all" | "low" | "medium" | "high">("all");
 
   const contractAddress = process.env.NEXT_PUBLIC_CONTRACT_ADDRESS || "";
   const contractAbiString = process.env.NEXT_PUBLIC_CONTRACT_ABI || "[]";
@@ -159,9 +150,7 @@ export default function TaskManagerApp() {
         title: t.title,
         description: t.description,
         completed: t.completed,
-        owner: t.owner,
-        deadline: Number(t.deadline),
-        priority: Number(t.priority)
+        owner: t.owner
       }));
 
       // Get total tasks created count
@@ -197,7 +186,7 @@ export default function TaskManagerApp() {
     }
   };
 
-  // Disconnect Wallet (simulated for UI)
+  // Disconnect Wallet
   const disconnectWallet = () => {
     setAccount("");
     setSigner(null);
@@ -215,7 +204,6 @@ export default function TaskManagerApp() {
         params: [{ chainId: SEPOLIA_CHAIN_ID }],
       });
     } catch (switchError: any) {
-      // Chain not added to Metamask
       if (switchError.code === 4902) {
         try {
           await (window as any).ethereum.request({
@@ -262,16 +250,9 @@ export default function TaskManagerApp() {
       const abi = JSON.parse(contractAbiString);
       const contract = new ethers.Contract(contractAddress, abi, signer);
 
-      // Convert date string to unix timestamp
-      const deadlineTimestamp = newDeadline 
-        ? Math.floor(new Date(newDeadline).getTime() / 1000) 
-        : 0;
-
       const tx = await contract.createTask(
         newTitle,
-        newDescription,
-        deadlineTimestamp,
-        newPriority
+        newDescription
       );
 
       setTxHash(tx.hash);
@@ -283,8 +264,6 @@ export default function TaskManagerApp() {
       // Reset form
       setNewTitle("");
       setNewDescription("");
-      setNewDeadline("");
-      setNewPriority(0);
 
       // Refresh task list
       await fetchTasks(signer);
@@ -354,17 +333,6 @@ export default function TaskManagerApp() {
     setEditingTask(task);
     setEditTitle(task.title);
     setEditDescription(task.description);
-    setEditPriority(task.priority);
-    if (task.deadline > 0) {
-      // format unix to local datetime-local value (YYYY-MM-DDTHH:MM)
-      const date = new Date(task.deadline * 1000);
-      const localStr = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
-        .toISOString()
-        .slice(0, 16);
-      setEditDeadline(localStr);
-    } else {
-      setEditDeadline("");
-    }
   };
 
   // Update Task
@@ -381,16 +349,10 @@ export default function TaskManagerApp() {
       const abi = JSON.parse(contractAbiString);
       const contract = new ethers.Contract(contractAddress, abi, signer);
 
-      const deadlineTimestamp = editDeadline 
-        ? Math.floor(new Date(editDeadline).getTime() / 1000) 
-        : 0;
-
       const tx = await contract.updateTask(
         editingTask.id,
         editTitle,
-        editDescription,
-        deadlineTimestamp,
-        editPriority
+        editDescription
       );
 
       setTxHash(tx.hash);
@@ -412,55 +374,17 @@ export default function TaskManagerApp() {
 
   // Filters calculation
   const filteredTasks = tasks.filter(task => {
-    // Search query match
     const matchesSearch = 
       task.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       task.description.toLowerCase().includes(searchQuery.toLowerCase());
 
-    // Status filter match
     const matchesStatus = 
       statusFilter === "all" ||
       (statusFilter === "completed" && task.completed) ||
       (statusFilter === "pending" && !task.completed);
 
-    // Priority filter match
-    const matchesPriority = 
-      priorityFilter === "all" ||
-      (priorityFilter === "low" && task.priority === 0) ||
-      (priorityFilter === "medium" && task.priority === 1) ||
-      (priorityFilter === "high" && task.priority === 2);
-
-    return matchesSearch && matchesStatus && matchesPriority;
+    return matchesSearch && matchesStatus;
   });
-
-  // Render Time Remaining / Deadline
-  const renderDeadlineInfo = (timestamp: number) => {
-    if (timestamp === 0) return { label: "No Deadline", status: "none" };
-
-    const now = Math.floor(Date.now() / 1000);
-    const diff = timestamp - now;
-    const dateStr = new Date(timestamp * 1000).toLocaleString([], {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit"
-    });
-
-    if (diff < 0) {
-      return { label: `Overdue (${dateStr})`, status: "overdue" };
-    }
-
-    const hours = Math.floor(diff / 3600);
-    const days = Math.floor(hours / 24);
-
-    if (days > 0) {
-      return { label: `Due in ${days}d (${dateStr})`, status: "pending" };
-    } else if (hours > 0) {
-      return { label: `Due in ${hours}h (${dateStr})`, status: "warning" };
-    } else {
-      return { label: `Due in < 1h (${dateStr})`, status: "critical" };
-    }
-  };
 
   return (
     <div className="min-h-screen w-full bg-slate-950 text-slate-100 flex flex-col font-sans relative overflow-x-hidden">
@@ -587,33 +511,8 @@ export default function TaskManagerApp() {
                       placeholder="Detail task requirements..."
                       value={newDescription}
                       onChange={(e) => setNewDescription(e.target.value)}
-                      className="bg-slate-950/80 border border-slate-800 focus:border-indigo-500 focus:outline-none rounded-xl px-4 py-3 text-sm min-h-[90px] max-h-[180px] transition-colors text-slate-100 placeholder-slate-600"
+                      className="bg-slate-950/80 border border-slate-800 focus:border-indigo-500 focus:outline-none rounded-xl px-4 py-3 text-sm min-h-[120px] max-h-[220px] transition-colors text-slate-100 placeholder-slate-600"
                     />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-semibold text-slate-400">Priority</label>
-                      <select
-                        value={newPriority}
-                        onChange={(e) => setNewPriority(Number(e.target.value))}
-                        className="bg-slate-950/80 border border-slate-800 focus:border-indigo-500 focus:outline-none rounded-xl px-3 py-3 text-sm transition-colors text-slate-100 appearance-none"
-                      >
-                        <option value={0}>LOW</option>
-                        <option value={1}>MEDIUM</option>
-                        <option value={2}>HIGH</option>
-                      </select>
-                    </div>
-
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-semibold text-slate-400">Deadline</label>
-                      <input
-                        type="datetime-local"
-                        value={newDeadline}
-                        onChange={(e) => setNewDeadline(e.target.value)}
-                        className="bg-slate-950/80 border border-slate-800 focus:border-indigo-500 focus:outline-none rounded-xl px-3 py-2.5 text-sm transition-colors text-slate-100"
-                      />
-                    </div>
                   </div>
 
                   <button
@@ -664,7 +563,7 @@ export default function TaskManagerApp() {
                   <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-600" />
                   <input
                     type="text"
-                    placeholder="Search task by title..."
+                    placeholder="Search task by title or description..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-full bg-slate-950/80 border border-slate-800 focus:border-indigo-500 focus:outline-none rounded-2xl pl-10 pr-4 py-2.5 text-sm text-slate-100 placeholder-slate-600 transition-colors"
@@ -673,7 +572,6 @@ export default function TaskManagerApp() {
 
                 {/* Filters */}
                 <div className="flex items-center gap-3 overflow-x-auto pb-1 md:pb-0">
-                  {/* Status Filter */}
                   <div className="flex items-center gap-1 bg-slate-950/80 border border-slate-800 rounded-xl p-1">
                     <button
                       onClick={() => setStatusFilter("all")}
@@ -707,18 +605,6 @@ export default function TaskManagerApp() {
                     </button>
                   </div>
 
-                  {/* Priority Filter */}
-                  <select
-                    value={priorityFilter}
-                    onChange={(e) => setPriorityFilter(e.target.value as any)}
-                    className="bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold text-slate-400 focus:border-indigo-500 focus:outline-none transition-colors"
-                  >
-                    <option value="all">All Priority</option>
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                  </select>
-
                   <button
                     onClick={() => checkNetworkAndFetch()}
                     disabled={loading}
@@ -746,37 +632,13 @@ export default function TaskManagerApp() {
                     <p className="text-xs text-slate-500 max-w-xs">
                       {tasks.length === 0 
                         ? "You haven't created any tasks on this wallet yet. Use the panel on the left to start."
-                        : "No tasks match your current filter settings. Try relaxing your filters."}
+                        : "No tasks match your current search query."}
                     </p>
                   </div>
                 </div>
               ) : (
                 <div className="flex flex-col gap-4">
                   {filteredTasks.map((task) => {
-                    const deadlineInfo = renderDeadlineInfo(task.deadline);
-                    
-                    // Priority Badge styles
-                    let priorityBadgeClass = "bg-blue-950/40 text-blue-400 border-blue-900/50";
-                    if (task.priority === 1) {
-                      priorityBadgeClass = "bg-amber-950/40 text-amber-400 border-amber-900/50";
-                    } else if (task.priority === 2) {
-                      priorityBadgeClass = "bg-rose-950/40 text-rose-400 border-rose-900/50";
-                    }
-
-                    // Deadline Badge styles
-                    let deadlineClass = "text-slate-500";
-                    let clockClass = "text-slate-500";
-                    if (deadlineInfo.status === "overdue") {
-                      deadlineClass = "text-rose-400 font-semibold bg-rose-950/20 border border-rose-900/30 px-2 py-0.5 rounded-lg";
-                      clockClass = "text-rose-400";
-                    } else if (deadlineInfo.status === "critical") {
-                      deadlineClass = "text-red-400 font-semibold bg-red-950/20 border border-red-900/30 px-2 py-0.5 rounded-lg animate-pulse";
-                      clockClass = "text-red-400";
-                    } else if (deadlineInfo.status === "warning") {
-                      deadlineClass = "text-amber-400";
-                      clockClass = "text-amber-400";
-                    }
-
                     return (
                       <div
                         key={task.id}
@@ -807,11 +669,6 @@ export default function TaskManagerApp() {
                             <h4 className={`font-bold text-base truncate ${task.completed ? "line-through text-slate-500" : "text-slate-200"}`}>
                               {task.title}
                             </h4>
-                            
-                            {/* Priority badge */}
-                            <span className={`text-[10px] font-bold tracking-wider px-2 py-0.5 rounded-md border ${priorityBadgeClass}`}>
-                              {PRIORITY_LABELS[task.priority]}
-                            </span>
                           </div>
 
                           {task.description && (
@@ -821,16 +678,10 @@ export default function TaskManagerApp() {
                           )}
 
                           {/* Task footer metadata */}
-                          <div className="flex items-center gap-4 text-xs mt-1 flex-wrap">
-                            <div className="flex items-center gap-1.5 text-slate-500">
-                              <span className="font-semibold text-[10px] uppercase bg-slate-950 px-1.5 py-0.5 rounded text-slate-600">ID: {task.id}</span>
-                            </div>
-
-                            {/* Deadline info */}
-                            <div className="flex items-center gap-1.5">
-                              <Clock size={12} className={clockClass} />
-                              <span className={deadlineClass}>{deadlineInfo.label}</span>
-                            </div>
+                          <div className="flex items-center gap-4 text-xs mt-1">
+                            <span className="font-semibold text-[10px] uppercase bg-slate-950 px-1.5 py-0.5 rounded text-slate-600">
+                              ID: {task.id}
+                            </span>
                           </div>
                         </div>
 
@@ -962,33 +813,8 @@ export default function TaskManagerApp() {
                   placeholder="Detail task requirements..."
                   value={editDescription}
                   onChange={(e) => setEditDescription(e.target.value)}
-                  className="bg-slate-950/80 border border-slate-800 focus:border-indigo-500 focus:outline-none rounded-xl px-4 py-3 text-sm min-h-[90px] max-h-[180px] transition-colors text-slate-100"
+                  className="bg-slate-950/80 border border-slate-800 focus:border-indigo-500 focus:outline-none rounded-xl px-4 py-3 text-sm min-h-[120px] max-h-[220px] transition-colors text-slate-100"
                 />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-semibold text-slate-400">Priority</label>
-                  <select
-                    value={editPriority}
-                    onChange={(e) => setEditPriority(Number(e.target.value))}
-                    className="bg-slate-950/80 border border-slate-800 focus:border-indigo-500 focus:outline-none rounded-xl px-3 py-3 text-sm transition-colors text-slate-100"
-                  >
-                    <option value={0}>LOW</option>
-                    <option value={1}>MEDIUM</option>
-                    <option value={2}>HIGH</option>
-                  </select>
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-semibold text-slate-400">Deadline</label>
-                  <input
-                    type="datetime-local"
-                    value={editDeadline}
-                    onChange={(e) => setEditDeadline(e.target.value)}
-                    className="bg-slate-950/80 border border-slate-800 focus:border-indigo-500 focus:outline-none rounded-xl px-3 py-2.5 text-sm transition-colors text-slate-100"
-                  />
-                </div>
               </div>
 
               <div className="flex items-center gap-3 mt-2">

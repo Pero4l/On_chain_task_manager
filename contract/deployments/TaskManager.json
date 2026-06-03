@@ -1,5 +1,5 @@
 {
-  "address": "0x79a4546Db4C928726d68F6bb7dAf809C6f377f61",
+  "address": "0xE1482b21e3F6021ea963Fe05fCE4b7eFbA465a44",
   "abi": [
     {
       "anonymous": false,
@@ -76,16 +76,6 @@
           "internalType": "string",
           "name": "description",
           "type": "string"
-        },
-        {
-          "internalType": "uint256",
-          "name": "deadline",
-          "type": "uint256"
-        },
-        {
-          "internalType": "enum TaskManager.Priority",
-          "name": "priority",
-          "type": "uint8"
         }
       ],
       "name": "createTask",
@@ -142,16 +132,6 @@
               "internalType": "address",
               "name": "owner",
               "type": "address"
-            },
-            {
-              "internalType": "uint256",
-              "name": "deadline",
-              "type": "uint256"
-            },
-            {
-              "internalType": "enum TaskManager.Priority",
-              "name": "priority",
-              "type": "uint8"
             }
           ],
           "internalType": "struct TaskManager.Task[]",
@@ -198,16 +178,6 @@
               "internalType": "address",
               "name": "owner",
               "type": "address"
-            },
-            {
-              "internalType": "uint256",
-              "name": "deadline",
-              "type": "uint256"
-            },
-            {
-              "internalType": "enum TaskManager.Priority",
-              "name": "priority",
-              "type": "uint8"
             }
           ],
           "internalType": "struct TaskManager.Task",
@@ -265,16 +235,6 @@
           "internalType": "address",
           "name": "owner",
           "type": "address"
-        },
-        {
-          "internalType": "uint256",
-          "name": "deadline",
-          "type": "uint256"
-        },
-        {
-          "internalType": "enum TaskManager.Priority",
-          "name": "priority",
-          "type": "uint8"
         }
       ],
       "stateMutability": "view",
@@ -309,16 +269,6 @@
           "internalType": "string",
           "name": "newDescription",
           "type": "string"
-        },
-        {
-          "internalType": "uint256",
-          "name": "newDeadline",
-          "type": "uint256"
-        },
-        {
-          "internalType": "enum TaskManager.Priority",
-          "name": "newPriority",
-          "type": "uint8"
         }
       ],
       "name": "updateTask",
@@ -327,5 +277,5 @@
       "type": "function"
     }
   ],
-  "transactionHash": "0x06d9524e568348d523fd763594a882517f3f14a9c050b614b23627b157d11485"
+  "transactionHash": "0x8ec4dd3dccb6f8bb2c440e9fc1702a39f7c26a6c0d1c6cfe67ccf9d4611d4989"
 }
