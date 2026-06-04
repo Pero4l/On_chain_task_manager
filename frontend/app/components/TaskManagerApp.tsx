@@ -531,23 +531,23 @@ export default function TaskManagerApp() {
               </div>
 
               {/* Stats Card */}
-              <div className="bg-slate-900/40 border border-slate-800 rounded-3xl p-6 grid grid-cols-3 gap-4 text-center">
+              <div className="bg-slate-900/40 border border-slate-800 rounded-3xl p-6 grid grid-cols-2 gap-4 text-center">
                 <div className="flex flex-col gap-1">
                   <span className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">My Active</span>
                   <span className="text-2xl font-black text-slate-100">
                     {tasks.filter(t => !t.completed).length}
                   </span>
                 </div>
-                <div className="flex flex-col gap-1 border-x border-slate-800">
+                <div className="flex flex-col gap-1 b border-slate-800">
                   <span className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">My Done</span>
                   <span className="text-2xl font-black text-emerald-400">
                     {tasks.filter(t => t.completed).length}
                   </span>
                 </div>
-                <div className="flex flex-col gap-1">
+                {/* <div className="flex flex-col gap-1">
                   <span className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">Total Ever</span>
                   <span className="text-2xl font-black text-indigo-400">{totalCount}</span>
-                </div>
+                </div> */}
               </div>
 
             </div>
